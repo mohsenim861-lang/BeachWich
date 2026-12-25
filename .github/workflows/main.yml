@@ -30,7 +30,8 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: قبول مجوزهای Android SDK
-        run: yes | sdkmanager --licenses
+        run: |
+          yes | sdkmanager --licenses
 
       - name: ساخت APK
         run: gradle assembleDebug

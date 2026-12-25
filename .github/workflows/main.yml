@@ -23,12 +23,8 @@ jobs:
 
       - name: نصب Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: قبول مجوزهای Android SDK
-        run: yes | sdkmanager --licenses
-
-      - name: نصب ابزارهای لازم
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: ساخت APK
         run: |

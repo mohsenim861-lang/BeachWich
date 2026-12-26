@@ -1,4 +1,4 @@
-
+Kotlin
 
 package com.beachwich.app
 
@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -26,25 +26,28 @@ data class Expense(
 )
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val prefs = getSharedPreferences("beachwich", MODE_PRIVATE)
 
         setContent {
+
             var orders by remember {
                 mutableStateOf(
                     prefs.getString("orders", "")
                         ?.split("|")
-                        ?.filter { it.isNotBlank() }
                         ?.mapNotNull {
                             val p = it.split(";")
-                            if (p.size == 4) Order(
-                                p[0],
-                                p[1].toIntOrNull() ?: 0,
-                                p[2].toIntOrNull() ?: 0,
-                                p[3].toIntOrNull() ?: 0
-                            ) else null
+                            if (p.size == 4) {
+                                Order(
+                                    p[0],
+                                    p[1].toIntOrNull() ?: 0,
+                                    p[2].toIntOrNull() ?: 0,
+                                    p[3].toIntOrNull() ?: 0
+                                )
+                            } else null
                         } ?: emptyList()
                 )
             }
@@ -53,47 +56,62 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(
                     prefs.getString("expenses", "")
                         ?.split("|")
-                        ?.filter { it.isNotBlank() }
                         ?.mapNotNull {
                             val p = it.split(";")
-                            if (p.size == 2) Expense(
-                                p[0],
-                                p[1].toIntOrNull() ?: 0
-                            ) else null
+                            if (p.size == 2) {
+                                Expense(
+                                    p[0],
+                                    p[1].toIntOrNull() ?: 0
+                                )
+                            } else null
                         } ?: emptyList()
                 )
             }
 
             var tab by remember { mutableIntStateOf(0) }
+
             var name by remember { mutableStateOf("") }
             var price by remember { mutableStateOf("") }
             var cost by remember { mutableStateOf("") }
             var qty by remember { mutableStateOf("1") }
+
             var expenseName by remember { mutableStateOf("") }
             var expenseAmount by remember { mutableStateOf("") }
 
-            val sales = orders.sumOf { it.price * it.qty }
-            val costs = orders.sumOf { it.cost * it.qty }
-            val totalExpenses = expenses.sumOf { it.amount }
+            val sales = orders.fold(0L) { total, order ->
+                total + order.price.toLong() * order.qty
+            }
+
+            val costs = orders.fold(0L) { total, order ->
+                total + order.cost.toLong() * order.qty
+            }
+
+            val totalExpenses = expenses.fold(0L) { total, expense ->
+                total + expense.amount
+            }
+
             val profit = sales - costs - totalExpenses
 
             MaterialTheme {
+
                 Scaffold(
                     topBar = {
                         TopAppBar(
                             title = { Text("Beach Wich") }
                         )
                     },
+
                     bottomBar = {
                         NavigationBar {
                             listOf("سفارش‌ها", "هزینه‌ها", "گزارش")
-                                .forEachIndexed { i, label ->
+                                .forEachIndexed { index, label ->
+
                                     NavigationBarItem(
-                                        selected = tab == i,
-                                        onClick = { tab = i },
+                                        selected = tab == index,
+                                        onClick = { tab = index },
                                         icon = {
                                             Text(
-                                                listOf("🛒", "💰", "📊")[i]
+                                                listOf("🛒", "💰", "📊")[index]
                                             )
                                         },
                                         label = { Text(label) }
@@ -101,6 +119,7 @@ class MainActivity : ComponentActivity() {
                                 }
                         }
                     }
+
                 ) { padding ->
 
                     LazyColumn(
@@ -108,11 +127,11 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .padding(padding)
                             .padding(16.dp),
-                        verticalArrangement =
-                            Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
 
                         if (tab == 0) {
+
                             item {
                                 Text(
                                     "ثبت سفارش جدید",
@@ -168,13 +187,15 @@ class MainActivity : ComponentActivity() {
                                             p != null && c != null &&
                                             q != null && q > 0
                                         ) {
-                                            orders = orders + Order(
+                                            val updated = orders + Order(
                                                 name, p, c, q
                                             )
 
+                                            orders = updated
+
                                             prefs.edit().putString(
                                                 "orders",
-                                                orders.joinToString("|") {
+                                                updated.joinToString("|") {
                                                     "${it.name};${it.price};${it.cost};${it.qty}"
                                                 }
                                             ).apply()
@@ -191,7 +212,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            items(orders) { order ->
+                            lazyItems(orders) { order ->
+
                                 Card(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -199,13 +221,14 @@ class MainActivity : ComponentActivity() {
                                         Modifier.padding(12.dp)
                                     ) {
                                         Text("${order.name} × ${order.qty}")
-                                        Text("فروش: ${order.price * order.qty}")
+                                        Text("فروش: ${order.price.toLong() * order.qty} تومان")
                                     }
                                 }
                             }
                         }
 
                         if (tab == 1) {
+
                             item {
                                 Text(
                                     "ثبت هزینه",
@@ -234,21 +257,21 @@ class MainActivity : ComponentActivity() {
                             item {
                                 Button(
                                     onClick = {
-                                        val amount =
-                                            expenseAmount.toIntOrNull()
+                                        val amount = expenseAmount.toIntOrNull()
 
                                         if (
                                             expenseName.isNotBlank() &&
                                             amount != null && amount > 0
                                         ) {
-                                            expenses =
-                                                expenses + Expense(
-                                                    expenseName, amount
-                                                )
+                                            val updated = expenses + Expense(
+                                                expenseName, amount
+                                            )
+
+                                            expenses = updated
 
                                             prefs.edit().putString(
                                                 "expenses",
-                                                expenses.joinToString("|") {
+                                                updated.joinToString("|") {
                                                     "${it.name};${it.amount}"
                                                 }
                                             ).apply()
@@ -263,14 +286,20 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            items(expenses) { expense ->
-                                Text(
-                                    "${expense.name}: ${expense.amount}"
-                                )
+                            lazyItems(expenses) { expense ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "${expense.name}: ${expense.amount} تومان",
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
                             }
                         }
 
                         if (tab == 2) {
+
                             item {
                                 Text(
                                     "گزارش کسب‌وکار",
@@ -278,11 +307,21 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            item { Text("فروش کل: $sales تومان") }
-                            item { Text("هزینه مواد اولیه: $costs تومان") }
-                            item { Text("هزینه‌های جانبی: $totalExpenses تومان") }
+                            item {
+                                Text("فروش کل: $sales تومان")
+                            }
 
-                            item { HorizontalDivider() }
+                            item {
+                                Text("هزینه مواد اولیه: $costs تومان")
+                            }
+
+                            item {
+                                Text("هزینه‌های جانبی: $totalExpenses تومان")
+                            }
+
+                            item {
+                                HorizontalDivider()
+                            }
 
                             item {
                                 Text(

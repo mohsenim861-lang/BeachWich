@@ -6,11 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items as lazyItems
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -26,6 +24,7 @@ data class Expense(
     val amount: Int
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,14 +38,14 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf<List<Order>>(
                     prefs.getString("orders", "")
                         ?.split("|")
-                        ?.mapNotNull { entry ->
-                            val p = entry.split(";")
+                        ?.mapNotNull { row ->
+                            val p = row.split(";")
                             if (p.size == 4) {
                                 Order(
-                                    p[0],
-                                    p[1].toIntOrNull() ?: 0,
-                                    p[2].toIntOrNull() ?: 0,
-                                    p[3].toIntOrNull() ?: 0
+                                    name = p[0],
+                                    price = p[1].toIntOrNull() ?: 0,
+                                    cost = p[2].toIntOrNull() ?: 0,
+                                    qty = p[3].toIntOrNull() ?: 0
                                 )
                             } else null
                         } ?: emptyList()
@@ -57,12 +56,12 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf<List<Expense>>(
                     prefs.getString("expenses", "")
                         ?.split("|")
-                        ?.mapNotNull { entry ->
-                            val p = entry.split(";")
+                        ?.mapNotNull { row ->
+                            val p = row.split(";")
                             if (p.size == 2) {
                                 Expense(
-                                    p[0],
-                                    p[1].toIntOrNull() ?: 0
+                                    name = p[0],
+                                    amount = p[1].toIntOrNull() ?: 0
                                 )
                             } else null
                         } ?: emptyList()
@@ -79,44 +78,61 @@ class MainActivity : ComponentActivity() {
             var expenseName by remember { mutableStateOf("") }
             var expenseAmount by remember { mutableStateOf("") }
 
-            val sales = orders.fold(0L) { total, order ->
-                total + order.price.toLong() * order.qty
+            val sales: Long = orders.sumOf { order ->
+                order.price.toLong() * order.qty.toLong()
             }
 
-            val costs = orders.fold(0L) { total, order ->
-                total + order.cost.toLong() * order.qty
+            val costs: Long = orders.sumOf { order ->
+                order.cost.toLong() * order.qty.toLong()
             }
 
-            val totalExpenses = expenses.fold(0L) { total, expense ->
-                total + expense.amount
+            val totalExpenses: Long = expenses.sumOf { expense ->
+                expense.amount.toLong()
             }
 
             val profit = sales - costs - totalExpenses
 
             MaterialTheme {
+
                 Scaffold(
+
                     topBar = {
                         TopAppBar(
-                            title = { Text("Beach Wich") }
+                            title = {
+                                Text("Beach Wich")
+                            }
                         )
                     },
+
                     bottomBar = {
                         NavigationBar {
-                            listOf("سفارش‌ها", "هزینه‌ها", "گزارش")
-                                .forEachIndexed { index, label ->
-                                    NavigationBarItem(
-                                        selected = tab == index,
-                                        onClick = { tab = index },
-                                        icon = {
-                                            Text(
-                                                listOf("🛒", "💰", "📊")[index]
-                                            )
-                                        },
-                                        label = { Text(label) }
-                                    )
-                                }
+
+                            val labels = listOf(
+                                "سفارش‌ها",
+                                "هزینه‌ها",
+                                "گزارش"
+                            )
+
+                            val icons = listOf("🛒", "💰", "📊")
+
+                            labels.forEachIndexed { index, label ->
+
+                                NavigationBarItem(
+                                    selected = tab == index,
+                                    onClick = {
+                                        tab = index
+                                    },
+                                    icon = {
+                                        Text(icons[index])
+                                    },
+                                    label = {
+                                        Text(label)
+                                    }
+                                )
+                            }
                         }
                     }
+
                 ) { padding ->
 
                     LazyColumn(
@@ -126,6 +142,8 @@ class MainActivity : ComponentActivity() {
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+
+                        // بخش سفارش‌ها
 
                         if (tab == 0) {
 
@@ -175,27 +193,36 @@ class MainActivity : ComponentActivity() {
                             item {
                                 Button(
                                     onClick = {
+
                                         val p = price.toIntOrNull()
                                         val c = cost.toIntOrNull()
                                         val q = qty.toIntOrNull()
 
                                         if (
                                             name.isNotBlank() &&
-                                            p != null && c != null &&
+                                            p != null && p > 0 &&
+                                            c != null && c >= 0 &&
                                             q != null && q > 0
                                         ) {
-                                            val updated = orders + Order(
-                                                name, p, c, q
-                                            )
+
+                                            val updated: List<Order> =
+                                                orders + Order(
+                                                    name = name.trim(),
+                                                    price = p,
+                                                    cost = c,
+                                                    qty = q
+                                                )
 
                                             orders = updated
 
-                                            prefs.edit().putString(
-                                                "orders",
-                                                updated.joinToString("|") {
-                                                    "${it.name};${it.price};${it.cost};${it.qty}"
-                                                }
-                                            ).apply()
+                                            prefs.edit()
+                                                .putString(
+                                                    "orders",
+                                                    updated.joinToString("|") { order ->
+                                                        "${order.name};${order.price};${order.cost};${order.qty}"
+                                                    }
+                                                )
+                                                .apply()
 
                                             name = ""
                                             price = ""
@@ -209,21 +236,38 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            lazyItems(orders) { order ->
+                            item {
+                                Text(
+                                    "لیست سفارش‌ها",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+
+                            items(orders) { order ->
+
                                 Card(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
-                                        Modifier.padding(12.dp)
+                                        modifier = Modifier.padding(12.dp)
                                     ) {
-                                        Text("${order.name} × ${order.qty}")
                                         Text(
-                                            "فروش: ${order.price.toLong() * order.qty} تومان"
+                                            "${order.name} × ${order.qty}"
+                                        )
+
+                                        Text(
+                                            "فروش: ${order.price.toLong() * order.qty.toLong()} تومان"
+                                        )
+
+                                        Text(
+                                            "هزینه مواد: ${order.cost.toLong() * order.qty.toLong()} تومان"
                                         )
                                     }
                                 }
                             }
                         }
+
+                        // بخش هزینه‌ها
 
                         if (tab == 1) {
 
@@ -255,24 +299,32 @@ class MainActivity : ComponentActivity() {
                             item {
                                 Button(
                                     onClick = {
-                                        val amount = expenseAmount.toIntOrNull()
+
+                                        val amount =
+                                            expenseAmount.toIntOrNull()
 
                                         if (
                                             expenseName.isNotBlank() &&
-                                            amount != null && amount > 0
+                                            amount != null &&
+                                            amount > 0
                                         ) {
-                                            val updated = expenses + Expense(
-                                                expenseName, amount
-                                            )
+
+                                            val updated: List<Expense> =
+                                                expenses + Expense(
+                                                    name = expenseName.trim(),
+                                                    amount = amount
+                                                )
 
                                             expenses = updated
 
-                                            prefs.edit().putString(
-                                                "expenses",
-                                                updated.joinToString("|") {
-                                                    "${it.name};${it.amount}"
-                                                }
-                                            ).apply()
+                                            prefs.edit()
+                                                .putString(
+                                                    "expenses",
+                                                    updated.joinToString("|") { expense ->
+                                                        "${expense.name};${expense.amount}"
+                                                    }
+                                                )
+                                                .apply()
 
                                             expenseName = ""
                                             expenseAmount = ""
@@ -284,7 +336,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            lazyItems(expenses) { expense ->
+                            item {
+                                Text(
+                                    "لیست هزینه‌ها",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+
+                            items(expenses) { expense ->
+
                                 Card(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -296,6 +356,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        // بخش گزارش
+
                         if (tab == 2) {
 
                             item {
@@ -303,6 +365,10 @@ class MainActivity : ComponentActivity() {
                                     "گزارش کسب‌وکار",
                                     style = MaterialTheme.typography.titleLarge
                                 )
+                            }
+
+                            item {
+                                Text("تعداد سفارش‌ها: ${orders.size}")
                             }
 
                             item {
